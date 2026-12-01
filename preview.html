@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>闯关格斗 · 素材预览</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 16px;
+    background: #0b0a10; color: #c9c6d8;
+    font-family: ui-sans-serif, "Microsoft YaHei", system-ui, sans-serif;
+  }
+  canvas {
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+    background: #15131d;
+    border-radius: 4px;
+    box-shadow: 0 0 0 1px #2b2639, 0 18px 60px -20px #000;
+    max-width: 96vw;
+  }
+  .bar { display: flex; align-items: center; gap: 14px; font-size: 13px; }
+  #label { color: #f53cd1; font-weight: 600; letter-spacing: .02em; }
+  .hint { color: #6d6880; font-size: 12px; }
+  a { color: #8f86a8; }
+</style>
+</head>
+<body>
+  <canvas id="c"></canvas>
+  <div class="bar"><span id="label">…</span><span class="hint">素材预览 · 自动轮播</span></div>
+  <p class="hint">这是 pixelfx 原始动作数据直出的效果，用来确认打击感手感底子。游戏入口在 <a href="index.html">index.html</a>。</p>
+  <script type="module" src="src/preview.js"></script>
+</body>
+</html>

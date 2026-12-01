@@ -3,34 +3,42 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>闯关格斗 · 素材预览</title>
+<title>闯关格斗</title>
 <style>
   :root { color-scheme: dark; }
   * { box-sizing: border-box; }
+  html, body { height: 100%; }
   body {
-    margin: 0; min-height: 100vh; display: flex; flex-direction: column;
-    align-items: center; justify-content: center; gap: 16px;
-    background: #0b0a10; color: #c9c6d8;
-    font-family: ui-sans-serif, "Microsoft YaHei", system-ui, sans-serif;
+    margin: 0; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 12px;
+    background: #08070c; color: #8f86a8;
+    font: 12px/1.6 ui-sans-serif, "Microsoft YaHei", system-ui, sans-serif;
+    overflow: hidden; user-select: none;
   }
-  canvas {
+  #stage { display: flex; align-items: center; justify-content: center; }
+  canvas.game {
     image-rendering: pixelated;
     image-rendering: crisp-edges;
     background: #15131d;
-    border-radius: 4px;
-    box-shadow: 0 0 0 1px #2b2639, 0 18px 60px -20px #000;
-    max-width: 96vw;
+    border-radius: 3px;
+    box-shadow: 0 0 0 1px #2b2639, 0 24px 70px -24px #000;
+    display: block;
+    will-change: transform;
   }
-  .bar { display: flex; align-items: center; gap: 14px; font-size: 13px; }
-  #label { color: #f53cd1; font-weight: 600; letter-spacing: .02em; }
-  .hint { color: #6d6880; font-size: 12px; }
-  a { color: #8f86a8; }
+  .keys { display: flex; gap: 14px; flex-wrap: wrap; justify-content: center; opacity: .75; }
+  .keys b { color: #c9c6d8; font-weight: 600; }
 </style>
 </head>
 <body>
-  <canvas id="c"></canvas>
-  <div class="bar"><span id="label">…</span><span class="hint">素材预览 · 自动轮播</span></div>
-  <p class="hint">这是 pixelfx 原始动作数据直出的效果，用来确认打击感手感底子。完整玩法见 <a href="docs/方案.md">方案</a>。</p>
-  <script type="module" src="src/preview.js"></script>
+  <div id="stage"></div>
+  <div class="keys">
+    <span><b>A / D</b> 移动</span>
+    <span><b>K</b> 跳</span>
+    <span><b>J</b> 攻击（连按三段）</span>
+    <span><b>L</b> 冲刺</span>
+    <span><b>I</b> 格挡</span>
+    <span><b>F1</b> 调试</span>
+  </div>
+  <script type="module" src="src/main.js"></script>
 </body>
 </html>
