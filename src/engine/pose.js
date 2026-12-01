@@ -6,6 +6,7 @@
 
 import { posed, STAND, READY } from "../../vendor/pixelfx/src/core/index.js";
 import { hex } from "../../vendor/pixelfx/src/core/color.js";
+import { colored } from "../game/tint.js";
 
 const WHITE = hex("#ffffff");
 
@@ -54,19 +55,28 @@ export function poseSkid(t) {
   return { ...READY, lean: -6, crouch: 6, ffx: 10, ffy: -1, fbx: -9, fby: -1 };
 }
 
+// 4x4 Bayer 矩阵。像素画里的"淡出"不用 alpha，用有序抖动逐级掉像素——
+// 这样颜色不脏、不糊，也是 pixelfx 自己处理 fade 的做法。
+const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+
 /**
  * 把姿态画进帧缓冲。
- * (wx, wy) 是脚下（地面）的世界坐标；(flip) 朝左；tint 覆盖所有像素颜色（受击白闪用）。
+ * (wx, wy) 是脚下（地面）的世界坐标；flip 朝左；tint 覆盖所有像素颜色（受击白闪用）；
+ * ramp 是换色表；alpha < 1 时按 Bayer 抖动掉一部分像素（死亡淡出用）。
  */
-export function drawPose(frame, pose, wx, wy, flip, tint = 0) {
+export function drawPose(frame, pose, wx, wy, flip, tint = 0, ramp = null, alpha = 1) {
   const W = frame.w, H = frame.h, C = frame.color;
   const r = posed(pose);
+  // 换色表是提前算好缓存的，这里只做一次查表
+  const cols = ramp ? colored(r, ramp) : r.color;
   const bx = Math.round(wx), by = Math.round(wy);
+  const dither = alpha < 1;
   for (let i = 0; i < r.n; i++) {
     const x = flip ? bx - r.xs[i] - 1 : bx + r.xs[i];
     const y = by + r.ys[i];
     if (x < 0 || y < 0 || x >= W || y >= H) continue;
-    C[y * W + x] = tint || r.color[i];
+    if (dither && BAYER[((y & 3) << 2) | (x & 3)] / 16 >= alpha) continue;
+    C[y * W + x] = tint || cols[i];
   }
   return r;
 }

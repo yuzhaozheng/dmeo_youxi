@@ -51,7 +51,10 @@ export function applyHit({ attack, hit, index, attacker, target, damage, time, f
   if (time) time.hitstop(hit.stop ?? 0.12, hit.shake ?? 0.16, hit.amp ?? 2);
 
   const dir = attacker.p?.face ?? 1;
-  const hx = attacker.p ? attacker.p.x + dir * 16 : target.x;
+  // 火花画在双方之间，而不是攻击者身前固定 16px——
+  // 不然敌人离得近时，火花会盖在攻击者自己身上，看不出打中了谁。
+  const px = attacker.p ? attacker.p.x : target.x;
+  const hx = Math.round((px + target.x) / 2) + dir * 4;
   const hy = target.y - 30;
 
   if (floaters) {

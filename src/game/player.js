@@ -5,6 +5,7 @@
 
 import { createAttack } from "../engine/act.js";
 import { poseIdle, poseRun, poseJump, poseFall, drawPose } from "../engine/pose.js";
+import { RAMPS } from "./tint.js";
 
 export const PLAYER = {
   hp: 100,
@@ -75,7 +76,7 @@ export function createPlayer(mods, x, groundY) {
       return p.state === "attack";
     },
 
-    update(dt, input, groundY) {
+    update(dt, input, groundY, worldW = 320) {
       p.stateT += dt;
       p.animT += dt;
       if (p.hurtT > 0) p.hurtT -= dt;
@@ -113,6 +114,7 @@ export function createPlayer(mods, x, groundY) {
       if (p.hurtT > 0) {
         p.x += p.vx * dt;
         p.vx *= 1 - 6 * dt;
+        p.x = Math.max(10, Math.min(worldW - 10, p.x));
         return;
       }
 
@@ -120,6 +122,7 @@ export function createPlayer(mods, x, groundY) {
       if (p.dashT > 0) {
         p.dashT -= dt;
         p.x += p.face * PLAYER.dashSpeed * dt;
+        p.x = Math.max(10, Math.min(worldW - 10, p.x));
         p.vy = 0;
         setState("dash");
         return;
@@ -158,6 +161,7 @@ export function createPlayer(mods, x, groundY) {
         p.vx *= 1 - 12 * dt;
       }
       p.x += p.vx * dt;
+      p.x = Math.max(10, Math.min(worldW - 10, p.x));
 
       // ---- 重力
       if (!p.onGround) {
@@ -220,7 +224,7 @@ export function createPlayer(mods, x, groundY) {
         default:
           pose = poseIdle(p.animT);
       }
-      drawPose(frame, pose, p.x, p.y, p.face < 0, tint);
+      drawPose(frame, pose, p.x, p.y, p.face < 0, tint, RAMPS.hero);
     },
 
     /** 攻击特效分层画（角色身后 / 身前）。 */
