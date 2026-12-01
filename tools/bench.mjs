@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+﻿#!/usr/bin/env node
 // 无浏览器的逻辑压测：只想回答一个问题——"跑久了会不会越来越慢 / 卡死"。
 //
 //   node tools/bench.mjs            默认 6000 步
@@ -75,3 +75,4 @@ console.log(`worst single step: ${worst.toFixed(3)} ms`);
 console.log("samples:", JSON.stringify(buckets));
 console.log(`enemies at end: ${scene.enemies.length} (alive ${scene.enemies.filter((e) => !e.e.dead).length})`);
 console.log(`phase ${scene.phase} score ${scene.score}`);
+

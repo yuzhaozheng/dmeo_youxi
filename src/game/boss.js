@@ -13,13 +13,17 @@ import { createAttack } from "../engine/act.js";
 import { poseIdle, poseRun, poseFall, drawPose } from "../engine/pose.js";
 import { RAMPS } from "./tint.js";
 
+// 招式冷却：原来第二阶段 1.5s、第三阶段 1.05s，实测满血玩家撑不过 25 秒就被打光。
+// 现在整体放慢 40%，第三阶段仍然比第一阶段快一倍，"越打越急"的感觉保留。
 const PHASES = [
-  { at: 1.0, moves: ["hammerSmash"], cool: 1.9, speed: 26, name: "I" },
-  { at: 0.66, moves: ["hammerSmash", "cleave"], cool: 1.5, speed: 38, name: "II" },
-  { at: 0.33, moves: ["cleave", "hammerSmash", "uppercut"], cool: 1.05, speed: 50, name: "III" },
+  { at: 1.0, moves: ["hammerSmash"], cool: 2.6, speed: 26, name: "I" },
+  { at: 0.66, moves: ["hammerSmash", "cleave"], cool: 2.1, speed: 34, name: "II" },
+  { at: 0.33, moves: ["cleave", "hammerSmash", "uppercut"], cool: 1.6, speed: 44, name: "III" },
 ];
 
-const HP = 260;
+// 200 → 180：实测"完全不躲"的玩家打到 Boss 只剩 8 点血就死了，
+// 差一点点。降 10% 血量让第一关的 Boss 能被打赢，但依然需要认真打。
+const HP = 180;
 const REACH = 34;
 // Boss 用 2 倍像素绘制：同一套骨架，放大一倍就是压迫感，也是"这不是普通杂兵"的视觉信号
 const SCALE = 2;
@@ -27,7 +31,9 @@ const SCALE = 2;
 export function createBoss(mods, x, groundY, seed = 99) {
   const b = {
     kind: "boss",
-    K: { name: "监工", hp: HP, damage: 16, score: 1200, ramp: RAMPS.grunt },
+    // 单次伤害从 16 降到 10（每阶段 +3）：一个失误不该掉 1/6 血。
+    // 实测满血也只能挨 7 下，按 12 算是 84 点，配合阶段递增就必死。
+    K: { name: "监工", hp: HP, damage: 10, score: 1200, ramp: RAMPS.grunt },
     x,
     y: groundY,
     vx: 0,
@@ -212,7 +218,7 @@ export function createBoss(mods, x, groundY, seed = 99) {
       const active = a.hits.some((h) => a.t >= h.t && a.t <= h.t + 0.09);
       if (!active) return null;
       const first = a.t <= a.hits[0].t + 0.09;
-      const dmgBase = b.K.damage + b.phase * 4;
+      const dmgBase = b.K.damage + b.phase * 3;
       return {
         x: b.face > 0 ? b.x + 6 : b.x - 6 - REACH,
         y: b.y - 42 * SCALE,

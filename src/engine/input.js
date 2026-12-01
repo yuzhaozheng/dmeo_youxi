@@ -27,19 +27,24 @@ export function createInput(keys) {
   const edge = new Set(); // 本帧新按下的动作
   const buffered = new Map(); // 动作 -> 剩余缓冲秒数
 
-  keys.onDown((k) => {
-    const a = keyToAct.get(k);
+  /** 动作位按下：键盘和触屏共用同一条路径，所以手感一致。 */
+  function press(a) {
     if (!a) return;
     held.add(a);
     edge.add(a);
     buffered.set(a, BUFFER);
-  });
-  keys.onUp((k) => {
-    const a = keyToAct.get(k);
-    if (a) held.delete(a);
-  });
+  }
+  function releaseAction(a) {
+    if (!a) return;
+    held.delete(a);
+  }
+
+  keys.onDown((k) => press(keyToAct.get(k)));
+  keys.onUp((k) => releaseAction(keyToAct.get(k)));
 
   return {
+    press,
+    release: releaseAction,
     held: (a) => held.has(a),
     /** 本帧刚按下（edge），读一次就消掉。 */
     pressed(a) {

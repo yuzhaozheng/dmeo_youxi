@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+﻿#!/usr/bin/env node
 // 通关模拟：跑很久，报告能不能走到 Boss、能不能打死、能不能进下一关。
 // 只验证流程通不通，不代表真实难度（假输入是个"完美玩家"）。
 import { createBattle } from "../src/scenes/battle.js";
@@ -51,3 +51,4 @@ for (let i = 0; i < 120000; i++) {
 console.log("marks:", JSON.stringify(marks, null, 0));
 const p = scene.player.p;
 console.log("final:", { level: scene.level.id, phase: scene.phase, score: scene.score, bossHp: scene.boss?.e.hp, php: p.hp });
+

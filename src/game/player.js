@@ -9,7 +9,9 @@ import { RAMPS } from "./tint.js";
 import { WEAPONS, WEAPON_MODS, nextWeapon, weaponById } from "./weapons.js";
 
 export const PLAYER = {
-  hp: 100,
+  // 140 而不是 100：实测一关 6 波 + Boss 累计要吃 150 点以上的伤害，
+  // 100 点血加满地的回血道具也补不回来，第一关必死。
+  hp: 140,
   speed: 62,
   jumpV: -150,
   gravity: 620,

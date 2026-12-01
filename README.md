@@ -3,12 +3,13 @@
 横版清关格斗小游戏。素材来自 [patch-gg/pixelfx](https://github.com/patch-gg/pixelfx)（MIT）：
 244 个代码驱动的像素特效 + 一套 3D 骨架转像素的角色系统。
 
-**当前状态：M2 完成** —— 3 关 × 8 波 + 三阶段 Boss、4 种武器可切、能从头打到 ALL CLEAR。
+**当前状态：M3 完成** —— 3 关 + 三阶段 Boss、4 种武器、音效、存档、拾取、触屏，能从头打到 ALL CLEAR。
 
 ## 玩
 
 ```bash
 node tools/serve.mjs 5188      # 然后打开 http://127.0.0.1:5188/
+node tools/build.mjs           # 打包成单文件 dist/（145KB）
 ```
 
 必须走 http（ES module 限制），双击 html 会被浏览器拦。
@@ -22,15 +23,21 @@ node tools/serve.mjs 5188      # 然后打开 http://127.0.0.1:5188/
 | `Q` | 切换武器（剑 / 枪 / 锤 / 匕首） |
 | `L` | 冲刺（0.18s 无敌） |
 | `I` | 格挡（按住，减伤 80%） |
+| `M` | 静音 |
 | `F1` | 调试浮层 |
+| `ESC` | 从战斗回标题 |
+
+触屏设备会自动显示虚拟摇杆 + 四键（判定用 `pointer: coarse`，桌面不会误显示）。
 
 素材预览（pixelfx 原始 act 自动轮播）在 `preview.html`。
 
+![标题 / 选关](docs/assets/m3-title.png)
+
 ![战斗](docs/assets/m1-fight.png)
 
-![清关](docs/assets/m1-clear.png)
+![拾取物](docs/assets/m3-pickups.png)
 
-![Boss 战](docs/assets/m2-boss.png)
+![Boss 战](docs/assets/m3-boss.png)
 
 ## 做对了什么
 
@@ -47,22 +54,28 @@ node tools/serve.mjs 5188      # 然后打开 http://127.0.0.1:5188/
 ```
 index.html            游戏入口
 preview.html          素材预览（pixelfx 原始 act 轮播）
-src/main.js           启动 + 主循环（定步长 + hitstop + 抖屏）
-src/platform/web.js   平台层（唯一碰 document / localStorage 的地方）
-src/engine/           引擎：screen / time / input / pose / act
-src/game/             玩法：player / enemy / boss / combat / waves / levels / weapons / tint
+src/main.js           启动 + 主循环 + 场景切换（定步长 + hitstop + 抖屏）
+src/platform/web.js   平台层：canvas / 键盘 / localStorage
+src/platform/audio.js 音效（WebAudio 现场合成，零音频文件）
+src/platform/save.js  存档（进度 / 最高分 / 静音）
+src/platform/touch.js 触屏：虚拟摇杆 + 四键
+src/engine/           引擎：screen / time / input / pose / act / transition
+src/game/             玩法：player / enemy / boss / combat / waves / levels / weapons / pickups / tint
+src/scenes/title.js   标题 + 选关
 src/scenes/battle.js  战斗场景 + HUD + 关卡推进
 src/fx/registry.js    特效白名单（tree-shaking 入口）
 vendor/pixelfx/       原样 vendor 的 pixelfx
 tools/serve.mjs       本地静态服务器
+tools/build.mjs       esbuild 打包成 dist/（145KB）
 tools/sheet.mjs       烘焙动作联系表
 tools/poses.mjs       姿态试验台（调走路/跳/待机）
 tools/shot.mjs        无浏览器出图（跑到指定状态写一帧 PNG）
 tools/bench.mjs       逻辑压测（查有没有越跑越慢）
+tools/fake-ai.mjs     假玩家 AI（三种水平，给难度脚本共用）
+tools/difficulty.mjs  难度采样：三种打法各跑一遍
 tools/assert-maxalive.mjs  断言同屏活敌 ≤ 2
-tools/probe-waves.mjs      打印波次推进过程
 tools/probe-flow.mjs       模拟整局通关，验证流程
-docs/                 方案 + 计划
+docs/                 方案 + M2/M3 完成记录
 ```
 
 ## 校验
@@ -71,7 +84,9 @@ docs/                 方案 + 计划
 node tools/bench.mjs 20000        # 逻辑每步耗时，看有没有退化
 node tools/assert-maxalive.mjs    # 同屏活敌上限
 node tools/probe-flow.mjs         # 能否从第一关打到 ALL CLEAR
+node tools/difficulty.mjs         # 三种打法的通关率/用时/最低血量
 node tools/shot.mjs boss          # 直接出一张 Boss 战截图
+node tools/build.mjs              # 打包并看包体
 ```
 
 ## 调姿态

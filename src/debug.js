@@ -3,8 +3,10 @@
 // 注意 FPS 要按"真实渲染帧"统计，不能用逻辑步数——定步长下逻辑步恒为 60，
 // 那样测出来永远是 60，看不出掉帧。
 
-import { painterFor } from "../../vendor/pixelfx/src/core/index.js";
-import { hex } from "../../vendor/pixelfx/src/core/color.js";
+// 注意路径是 ../vendor（src/ 下一层就是项目根），不是 ../../vendor。
+// 写错成 ../../ 时浏览器会把 URL 回卷到根目录 /vendor 恰好还能跑，但 Node / esbuild 会直接报错。
+import { painterFor } from "../vendor/pixelfx/src/core/index.js";
+import { hex } from "../vendor/pixelfx/src/core/color.js";
 
 const FG = hex("#c8ffd0");
 const DIM = hex("#5c8f6a");

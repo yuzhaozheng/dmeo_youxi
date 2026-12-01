@@ -1,4 +1,4 @@
-// 姿态：把 pixelfx 的骨骼解算接进游戏。
+﻿// 姿态：把 pixelfx 的骨骼解算接进游戏。
 //
 // 角色不是贴图，是 pose（十几个关节点）→ posed()（解算成一组像素）。
 // 好处：待机、走、跳、受击全都能程序化算出来，且姿态是按 12fps 台阶跳的，
@@ -96,3 +96,5 @@ export function drawPose(frame, pose, wx, wy, flip, tint = 0, ramp = null, alpha
 export const flashTint = WHITE;
 
 export { STAND, READY };
+
+

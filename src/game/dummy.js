@@ -1,4 +1,4 @@
-// 假人：直接包 pixelfx core 的 Target —— 一个有弹簧的稻草靶，
+﻿// 假人：直接包 pixelfx core 的 Target —— 一个有弹簧的稻草靶，
 // 会被打得后仰、闪白、掉稻草。M0 用它验证"打得到 + 有反馈"，M1 会换成真正的敌人。
 
 import { Target } from "../../vendor/pixelfx/src/core/index.js";
@@ -40,3 +40,5 @@ export function createDummy(x, groundY, seed = 5) {
     },
   };
 }
+
+

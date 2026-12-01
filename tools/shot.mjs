@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+﻿#!/usr/bin/env node
 // 无浏览器截图：跑到指定状态，把一帧写成 PNG。
 //
 //   node tools/shot.mjs boss          -> output/shot/boss.png
@@ -93,8 +93,7 @@ while (guard++ < LIMIT) {
     input._held.clear();
     if (Math.abs(d) > 26) input._held.add(d > 0 ? "right" : "left");
     p.face = d > 0 ? 1 : -1;
-    input._cd = 0;
-  }
+      }
   if (p.hp < p.maxHp) p.hp = p.maxHp;
   scene.update(1 / 60);
 
@@ -118,3 +117,4 @@ mkdirSync(dist, { recursive: true });
 const file = join(dist, `${target}${wantWeapon ? "-" + wantWeapon : ""}.png`);
 writeFileSync(file, encodePNG(W, H, out));
 console.log(`-> ${file}   phase=${scene.phase} boss=${scene.boss ? scene.boss.e.hp : "-"} weapon=${p.weapon}`);
+

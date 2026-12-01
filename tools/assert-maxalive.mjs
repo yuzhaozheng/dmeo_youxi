@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+﻿#!/usr/bin/env node
 // 断言同屏活敌永远不超过 2（用户明确要求），并报告整局的最大值。
 import { createBattle } from "../src/scenes/battle.js";
 
@@ -36,7 +36,6 @@ for (let trial = 0; trial < 3; trial++) {
       input._held.clear();
       if (Math.abs(d) > 26) input._held.add(d > 0 ? "right" : "left");
       p.face = d > 0 ? 1 : -1;
-      input._cd = 0;
     } else {
       input._held.clear();
     }
@@ -56,9 +55,9 @@ for (let trial = 0; trial < 3; trial++) {
     }
     if (scene.phase === "allclear") break;
   }
-  input._cd = 0;
 }
 
 console.log(`max alive at once: ${worst}  (at step ${worstAt})`);
 console.log(`total spawned across 3 trials: ${totalSpawns}`);
 console.log(worst <= 2 ? "PASS: never more than 2 alive" : `FAIL: saw ${worst} alive`);
+

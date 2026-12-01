@@ -2,11 +2,13 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#08070c">
+<meta name="apple-mobile-web-app-capable" content="yes">
 <title>闯关格斗</title>
 <style>
   :root { color-scheme: dark; }
-  * { box-sizing: border-box; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { height: 100%; }
   body {
     margin: 0; display: flex; flex-direction: column;
@@ -14,6 +16,7 @@
     background: #08070c; color: #8f86a8;
     font: 12px/1.6 ui-sans-serif, "Microsoft YaHei", system-ui, sans-serif;
     overflow: hidden; user-select: none;
+    touch-action: none; overscroll-behavior: none;
   }
   #stage { display: flex; align-items: center; justify-content: center; }
   canvas.game {
@@ -24,9 +27,24 @@
     box-shadow: 0 0 0 1px #2b2639, 0 24px 70px -24px #000;
     display: block;
     will-change: transform;
+    touch-action: none;
   }
   .keys { display: flex; gap: 14px; flex-wrap: wrap; justify-content: center; opacity: .75; }
   .keys b { color: #c9c6d8; font-weight: 600; }
+
+  /* 触屏设备：藏掉键盘提示，画布铺满 */
+  body.touch .keys { display: none; }
+  body.touch { gap: 0; }
+
+  /* 竖屏手机提示转横屏 */
+  @media (orientation: portrait) and (pointer: coarse) {
+    body::after {
+      content: "建议横屏游玩";
+      position: fixed; left: 0; right: 0; bottom: 18px;
+      text-align: center; color: #6d6880; font-size: 12px;
+      pointer-events: none;
+    }
+  }
 </style>
 </head>
 <body>
@@ -34,9 +52,12 @@
   <div class="keys">
     <span><b>A / D</b> 移动</span>
     <span><b>K</b> 跳</span>
-    <span><b>J</b> 攻击（连按三段）</span>
+    <span><b>J</b> 攻击</span>
+    <span><b>U</b> 特殊技</span>
+    <span><b>Q</b> 切换武器</span>
     <span><b>L</b> 冲刺</span>
     <span><b>I</b> 格挡</span>
+    <span><b>M</b> 静音</span>
     <span><b>F1</b> 调试</span>
   </div>
   <script type="module" src="src/main.js"></script>

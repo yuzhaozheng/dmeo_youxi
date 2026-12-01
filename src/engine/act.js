@@ -1,4 +1,4 @@
-// ActRunner：把 pixelfx 的 act（动作）跑成一局游戏里的一次攻击。
+﻿// ActRunner：把 pixelfx 的 act（动作）跑成一局游戏里的一次攻击。
 //
 // 只取它的纯数据：act.poses（姿态时间轴）、act.hits（判定时刻 + 手感参数）、act.dust（扬尘）。
 // 不引用 createAct —— 那套自带坐标和假人，是给展示用的，不适合角色要跟物理走的游戏。
@@ -76,3 +76,5 @@ export function createAttack(mod, opts) {
     },
   };
 }
+
+

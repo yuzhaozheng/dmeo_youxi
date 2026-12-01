@@ -1,4 +1,4 @@
-// 屏幕：一个 320×180 的像素缓冲（color + light），画完再合成成一张 RGBA 位图交给平台。
+﻿// 屏幕：一个 320×180 的像素缓冲（color + light），画完再合成成一张 RGBA 位图交给平台。
 //
 // 为什么是两块缓冲：color 放不透明/抖动/半透明像素，light 放加法光。
 // 火、雷、爆炸之所以"亮"，靠的是把光加到背景上，而不是画一层半透明白。
@@ -32,3 +32,5 @@ export function createScreen(w, h, groundY, bgKind, makeImage) {
     bg,
   };
 }
+
+

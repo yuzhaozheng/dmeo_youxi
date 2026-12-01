@@ -12,6 +12,7 @@ import { createPlayer } from "../game/player.js";
 import { createEnemy } from "../game/enemy.js";
 import { createBoss } from "../game/boss.js";
 import { createWaveRunner, MAX_ALIVE } from "../game/waves.js";
+import { createPickups } from "../game/pickups.js";
 import { LEVELS, levelById, levelIndex } from "../game/levels.js";
 import { applyHit, activeHit, overlap, updateFloaters, drawFloaters } from "../game/combat.js";
 import { weaponById } from "../game/weapons.js";
@@ -32,6 +33,9 @@ const PINK = hex("#f53cd1");
 const COMBO_KEEP = 2.2;
 const MAX_FLOATERS = 24;
 const DEAD_LINGER = 1.2;
+// 清完一波回多少血。实测不会躲的玩家打完 6 波要掉 30~50 点，
+// 全靠地上掉的几颗心（每次 18 点、还未必捡得到）补不回来。
+const WAVE_HEAL = 12;
 const IDLE_INPUT = { held: () => false, pressed: () => false, take: () => false, peek: () => false, axis: 0, step() {}, endFrame() {} };
 
 const MODS = {
@@ -47,7 +51,13 @@ const MODS = {
   clawSwipe: R.clawSwipe,
 };
 
-export function createBattle(screen, time, startLevelId = "forge") {
+export function createBattle(screen, time, startLevelId = "forge", opts = {}) {
+  const audio = opts.audio ?? null;
+  const save = opts.save ?? null;
+  const onExit = opts.onExit ?? null;
+  // 没有存档对象时用一个空壳，逻辑不用到处判空
+  const saveAPI = save ?? { recordClear: () => false, recordRun: () => {}, tick: () => {}, flush: () => {}, get data() { return { best: 0, bestCombo: 0 }; } };
+
   let level = levelById(startLevelId);
   let G = level.groundY ?? screen.groundY;
   const W = screen.w;
@@ -56,11 +66,13 @@ export function createBattle(screen, time, startLevelId = "forge") {
   let runner = createWaveRunner(level.waves, MODS, G, W);
   const enemies = [];
   const floaters = [];
+  const pickups = createPickups();
   let boss = null;
 
   let combo = 0;
   let comboT = 0;
   let score = 0;
+  let bestCombo = 0;
   let phase = "fight"; // fight | boss | win | lose | allclear
   let phaseT = 0;
   let banner = "";
@@ -69,6 +81,8 @@ export function createBattle(screen, time, startLevelId = "forge") {
   let weaponBannerT = 0;
   let lastWeapon = player.p.weapon;
   let bossSpawned = false;
+  let dropSeed = 1;
+  let lastBossPhase = 0;
 
   function popBanner(s, dur = 1.6) {
     banner = s;
@@ -86,8 +100,11 @@ export function createBattle(screen, time, startLevelId = "forge") {
     runner = createWaveRunner(level.waves, MODS, G, W);
     enemies.length = 0;
     floaters.length = 0;
+    pickups.clear();
     boss = null;
     bossSpawned = false;
+    lastBossPhase = 0;
+    dropSeed = 1;
     const p = player.p;
     p.x = 90;
     p.y = G;
@@ -110,6 +127,7 @@ export function createBattle(screen, time, startLevelId = "forge") {
     player,
     enemies,
     floaters,
+    pickups,
     get level() {
       return level;
     },
@@ -118,6 +136,9 @@ export function createBattle(screen, time, startLevelId = "forge") {
     },
     get combo() {
       return combo;
+    },
+    get bestCombo() {
+      return bestCombo;
     },
     get score() {
       return score;
@@ -132,6 +153,7 @@ export function createBattle(screen, time, startLevelId = "forge") {
     /** 从第一关重开。 */
     reset() {
       score = 0;
+      bestCombo = 0;
       loadLevel(LEVELS[0].id);
       banner = "";
       bannerT = 0;
@@ -145,6 +167,7 @@ export function createBattle(screen, time, startLevelId = "forge") {
       phaseT += dt;
       if (bannerT > 0) bannerT -= dt;
       if (weaponBannerT > 0) weaponBannerT -= dt;
+      saveAPI.tick(dt);
 
       // ---- 结算 / 过场：世界继续动，但不接输入
       if (phase === "win" || phase === "lose" || phase === "allclear") {
@@ -153,7 +176,8 @@ export function createBattle(screen, time, startLevelId = "forge") {
         for (const e of enemies) e.update(dt, p, G);
         if (boss) boss.update(dt, p, G);
         updateFloaters(floaters, dt);
-        if (phaseT > 2.4) {
+        pickups.update(dt, player);
+        if (phaseT > 2.6) {
           if (phase === "win") {
             const next = LEVELS[levelIndex(level.id) + 1];
             if (next) {
@@ -163,8 +187,11 @@ export function createBattle(screen, time, startLevelId = "forge") {
               phase = "allclear";
               phaseT = 0;
             }
+          } else if (phase === "lose") {
+            // 死了回标题，而不是原地重开第一关 —— 有存档之后"重开"应该是玩家的选择
+            onExit?.("lose");
           } else {
-            this.reset();
+            onExit?.("allclear");
           }
         }
         return;
@@ -178,12 +205,21 @@ export function createBattle(screen, time, startLevelId = "forge") {
         const w = weaponById(p.weapon);
         weaponBanner = w.tag;
         weaponBannerT = 1.8;
+        audio?.swap();
       }
 
       // ---- 波次（Boss 出场后不再刷怪）
       const aliveCount = enemies.reduce((n, e) => n + (e.e.dead ? 0 : 1), 0);
       if (!bossSpawned) {
+        const before = runner.current;
         for (const e of runner.update(dt, aliveCount)) enemies.push(e);
+        // 清完一波回一点血。清版格斗的老规矩，也是唯一能让"不会躲的玩家"
+        // 撑过一整关的办法——光靠地上掉的几颗心补不回来。
+        if (runner.current > before && before > 0) {
+          p.hp = Math.min(p.maxHp, p.hp + WAVE_HEAL);
+          popBanner(`WAVE CLEAR  +${WAVE_HEAL} HP`, 1.0);
+          audio?.pickup();
+        }
       }
 
       // ---- Boss 登场：清完所有波次后
@@ -229,10 +265,17 @@ export function createBattle(screen, time, startLevelId = "forge") {
             if (done) {
               combo += 1;
               comboT = COMBO_KEEP;
+              if (combo > bestCombo) bestCombo = combo;
               score += 10 + combo * 2;
+              // 音效：命中先响，连击数越高再叠一个递升的"叮"
+              audio?.hit(hb.heavy);
+              if (combo >= 3 && combo % 3 === 0) audio?.combo(combo);
               if (e.e.dead) {
                 score += e.e.K.score;
                 popBanner(`+${e.e.K.score}`, 0.7);
+                audio?.kill();
+                // 掉落：每个死的怪都有机会掉东西
+                pickups.drop(e.e.x, e.e.y, undefined, dropSeed++);
               }
             }
           }
@@ -248,7 +291,10 @@ export function createBattle(screen, time, startLevelId = "forge") {
             if (done) {
               combo += 1;
               comboT = COMBO_KEEP;
+              if (combo > bestCombo) bestCombo = combo;
               score += 10 + combo * 2;
+              if (hb.heavy) audio?.crit();
+              else audio?.hit(false);
             }
           }
         }
@@ -258,11 +304,14 @@ export function createBattle(screen, time, startLevelId = "forge") {
       const hurtBy = (box, srcX) => {
         if (!box) return false;
         if (!overlap(box, player.box())) return false;
+        const blocking = p.blocking;
         const dmg = player.hurt(box.damage, srcX, { push: 80, stun: 0.26, iframe: 0.6 });
         if (dmg > 0) {
           combo = 0;
           comboT = 0;
           time.hitstop(0.1, 0.14, 2);
+          if (blocking) audio?.block();
+          else audio?.hurt();
           return true;
         }
         return false;
@@ -283,16 +332,49 @@ export function createBattle(screen, time, startLevelId = "forge") {
 
       updateFloaters(floaters, dt);
 
+      // ---- 拾取物
+      pickups.update(dt, player);
+      for (const it of pickups.collect()) {
+        audio?.pickup();
+        if (it.kind === "heart") {
+          p.hp = Math.min(p.maxHp, p.hp + it.K.value);
+          popBanner(`+${it.K.value} HP`, 0.6);
+        } else if (it.kind === "power") {
+          // 势：直接把当前连击续上并加一档，短期爽感
+          combo = Math.max(combo, 3) + 1;
+          comboT = COMBO_KEEP;
+          score += 50;
+          popBanner("POWER", 0.6);
+        } else {
+          score += it.K.value;
+          popBanner(`+${it.K.value}`, 0.6);
+        }
+      }
+
+      // ---- Boss 阶段切换的音效
+      if (boss && !boss.e.dead && boss.phaseIndex !== lastBossPhase) {
+        lastBossPhase = boss.phaseIndex;
+        if (lastBossPhase > 0) audio?.phase();
+      }
+
       // ---- 胜负
       if (p.hp <= 0) {
         phase = "lose";
         phaseT = 0;
         popBanner("DEFEAT", 2.4);
+        audio?.lose();
+        saveAPI.recordRun(score, bestCombo);
+        saveAPI.flush();
       } else if (boss && boss.e.dead && boss.e.deadT > 0.8) {
         score += boss.e.K.score;
         phase = "win";
         phaseT = 0;
-        popBanner(levelIndex(level.id) + 1 >= LEVELS.length ? "ALL CLEAR" : "STAGE CLEAR", 2.4);
+        const isLast = levelIndex(level.id) + 1 >= LEVELS.length;
+        popBanner(isLast ? "ALL CLEAR" : "STAGE CLEAR", 2.4);
+        audio?.win();
+        const unlockedNew = saveAPI.recordClear(levelIndex(level.id), score, bestCombo, LEVELS.length);
+        if (unlockedNew) popBanner(isLast ? "ALL CLEAR" : "NEW STAGE UNLOCKED", 2.4);
+        saveAPI.flush();
       }
     },
 
@@ -306,6 +388,9 @@ export function createBattle(screen, time, startLevelId = "forge") {
       for (const e of enemies) if (e.e.dead) e.draw(frame);
       for (const e of enemies) if (!e.e.dead) e.draw(frame);
       if (boss) boss.draw(frame);
+
+      // 拾取物：画在角色之后、玩家之前，走过时不会被自己挡住
+      pickups.draw(frame);
 
       player.draw(frame, time.clock);
 
@@ -395,3 +480,5 @@ export function createBattle(screen, time, startLevelId = "forge") {
     },
   };
 }
+
+

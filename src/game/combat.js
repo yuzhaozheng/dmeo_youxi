@@ -1,4 +1,4 @@
-// 战斗结算：判定盒相交、伤害、击退、命中定格、打击特效。
+﻿// 战斗结算：判定盒相交、伤害、击退、命中定格、打击特效。
 //
 // 关键点：一次攻击里的每个 hit 只能结算一次。pixelfx 的 act 里 double-slash 有两段、
 // claw-swipe 有三段，所以用 "attack 实例 + hit 下标" 做去重键，不能只按 attack 去重。
@@ -79,3 +79,5 @@ export function drawFloaters(floaters, frame) {
 }
 
 export { R };
+
+

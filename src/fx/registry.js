@@ -1,4 +1,4 @@
-// 特效白名单：游戏实际用到的 pixelfx 效果，集中在这里 import。
+﻿// 特效白名单：游戏实际用到的 pixelfx 效果，集中在这里 import。
 //
 // 为什么要白名单：vendor 里有 244 个效果，全打进包体是 2.1MB 源码。
 // 只有这里 export 的才会被 esbuild 打进产物（tree-shaking）。
@@ -21,3 +21,10 @@ export * as clawSwipe from "../../vendor/pixelfx/src/fx/melee/claw-swipe.js";
 export * as hitSpark from "../../vendor/pixelfx/src/fx/impacts/hit-spark.js";
 export * as critHit from "../../vendor/pixelfx/src/fx/impacts/crit-hit.js";
 export * as damageNumber from "../../vendor/pixelfx/src/fx/ui/damage-number.js";
+
+// —— 拾取物（循环特效，当"会闪的道具"用）
+export * as heartPickup from "../../vendor/pixelfx/src/fx/pickups/heart-pickup.js";
+export * as coinSpin from "../../vendor/pixelfx/src/fx/pickups/coin-spin.js";
+export * as powerStar from "../../vendor/pixelfx/src/fx/pickups/power-star.js";
+
+
