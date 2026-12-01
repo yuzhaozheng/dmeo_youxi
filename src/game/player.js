@@ -1,4 +1,4 @@
-// 主角：状态机 + 物理 + 三段连招。
+// 主角：状态机 + 物理 + 武器连招。
 //
 // 姿态来自 engine/pose.js（自己写的待机/走/跳/落），攻击姿态来自 pixelfx 的 act.poses。
 // 物理（速度、重力、地面）是游戏自己的，act 里那些位移我们只当"表现"参考，不拿来当位移数据用。
@@ -6,6 +6,7 @@
 import { createAttack } from "../engine/act.js";
 import { poseIdle, poseRun, poseJump, poseFall, drawPose } from "../engine/pose.js";
 import { RAMPS } from "./tint.js";
+import { WEAPONS, WEAPON_MODS, nextWeapon, weaponById } from "./weapons.js";
 
 export const PLAYER = {
   hp: 100,
@@ -18,13 +19,6 @@ export const PLAYER = {
   dashTime: 0.18,
   dashCd: 0.45,
 };
-
-// 三段连招：每段用哪份 act，伤害多少，接下一段的窗口（秒，从本段结束往前算）
-const COMBO = [
-  { id: "slash", damage: 8, label: "轻斩" },
-  { id: "double", damage: 12, label: "十字斩" },
-  { id: "cleave", damage: 20, label: "重劈", heavy: true },
-];
 
 export function createPlayer(mods, x, groundY) {
   const p = {
@@ -45,10 +39,12 @@ export function createPlayer(mods, x, groundY) {
     blocking: false,
     attack: null,
     comboIndex: 0,
-    comboWindow: 0,
     queued: false,
     animT: 0,
     flashT: 0,
+    weapon: "sword",
+    weaponSwapT: 0,
+    specialCdT: 0,
     events: [],
   };
 
@@ -59,21 +55,39 @@ export function createPlayer(mods, x, groundY) {
     }
   };
 
+  const W = () => weaponById(p.weapon);
+
   function startAttack(i) {
-    const step = COMBO[i];
-    const mod = mods[step.id];
+    const combo = W().combo;
+    const step = combo[i];
+    if (!step) return;
+    const mod = mods[step.id] ?? WEAPON_MODS[step.id];
     if (!mod) return;
     p.comboIndex = i;
     p.attack = createAttack(mod, { x: p.x, y: p.y, flip: p.face < 0, seed: 1 + i * 7 });
     p.attack.follow(p.x, p.y, p.face < 0);
+    p.attackStep = step; // 伤害/范围挂在这次攻击上，切武器也不会串
     p.state = "attack";
     p.stateT = 0;
+  }
+
+  /** 切武器：动作中不许切，切了给一点硬直（换手要时间）。 */
+  function swapWeapon() {
+    if (p.attack || p.weaponSwapT > 0) return false;
+    p.weapon = nextWeapon(p.weapon);
+    p.weaponSwapT = 0.18;
+    p.comboIndex = 0;
+    p.queued = false;
+    return true;
   }
 
   return {
     p,
     get attacking() {
       return p.state === "attack";
+    },
+    get weapon() {
+      return W();
     },
 
     update(dt, input, groundY, worldW = 320) {
@@ -83,7 +97,11 @@ export function createPlayer(mods, x, groundY) {
       if (p.iframe > 0) p.iframe -= dt;
       if (p.dashCdT > 0) p.dashCdT -= dt;
       if (p.flashT > 0) p.flashT -= dt;
-      if (p.comboWindow > 0) p.comboWindow -= dt;
+      if (p.weaponSwapT > 0) p.weaponSwapT -= dt;
+      if (p.specialCdT > 0) p.specialCdT -= dt;
+
+      // ---- 切换武器（攻击中不许切）
+      if (input.pressed("swap")) swapWeapon();
 
       // ---- 攻击进行中：只跑 act，物理几乎冻结
       if (p.attack) {
@@ -91,14 +109,15 @@ export function createPlayer(mods, x, groundY) {
         p.attack.follow(p.x, p.y, p.face < 0);
         for (const e of p.attack.takeEvents()) p.events.push(e);
 
-        // 连招：按过就排队（queued），本段一结束立刻接下一段。
+        // 连招：按过就排队，本段一结束立刻接下一段。
         // 不要求"在进度 55% 之后按"——那样 120ms 缓冲常常等不到窗口，连招就断了。
-        if (p.comboIndex < COMBO.length - 1 && input.take("light")) p.queued = true;
+        const combo = W().combo;
+        if (p.comboIndex < combo.length - 1 && input.take("light")) p.queued = true;
 
         if (p.attack.done()) {
           const next = p.comboIndex + 1;
           p.attack = null;
-          if (p.queued && next < COMBO.length) {
+          if (p.queued && next < combo.length) {
             p.queued = false;
             startAttack(next);
           } else {
@@ -134,6 +153,22 @@ export function createPlayer(mods, x, groundY) {
         p.vx = 0;
         setState("block");
         return;
+      }
+
+      // ---- 特殊技（重攻击键）
+      if (input.pressed("heavy") && p.specialCdT <= 0) {
+        const sp = W().special;
+        const mod = mods[sp.id] ?? WEAPON_MODS[sp.id];
+        if (mod) {
+          p.comboIndex = 0;
+          p.attack = createAttack(mod, { x: p.x, y: p.y, flip: p.face < 0, seed: 3 });
+          p.attack.follow(p.x, p.y, p.face < 0);
+          p.attackStep = { id: sp.id, damage: sp.damage, label: sp.label, heavy: true, reach: W().reach + 6 };
+          p.specialCdT = sp.cooldown;
+          p.state = "attack";
+          p.stateT = 0;
+          return;
+        }
       }
 
       // ---- 起手
@@ -221,10 +256,15 @@ export function createPlayer(mods, x, groundY) {
         case "dead":
           pose = poseFall(p.animT);
           break;
+        case "block":
+          pose = { ...poseIdle(p.animT), crouch: 5, lean: -2, fx: 4, fy: -24, bx: 6, by: -23 };
+          break;
         default:
           pose = poseIdle(p.animT);
       }
-      drawPose(frame, pose, p.x, p.y, p.face < 0, tint, RAMPS.hero);
+      // 切武器的时候抖一下，给个反馈
+      const swap = p.weaponSwapT > 0 && Math.floor(p.weaponSwapT * 30) % 2 === 0 ? 1 : 0;
+      drawPose(frame, pose, p.x + swap, p.y, p.face < 0, tint, RAMPS.hero);
     },
 
     /** 攻击特效分层画（角色身后 / 身前）。 */
@@ -245,17 +285,21 @@ export function createPlayer(mods, x, groundY) {
       // 只在 hits 时刻附近的 90ms 内有效
       const active = a.hits.some((h) => a.t >= h.t && a.t <= h.t + 0.09);
       if (!active) return null;
-      // 多段 act（double-slash 两段、claw-swipe 三段）不能每段都吃满伤害，
-      // 否则一段招式打出两三倍。第一段满伤，后续段 40%。
+      // 多段 act（double-slash 两段、dagger-flurry 七段）不能每段都吃满伤害，
+      // 否则一段招式打出好几倍。第一段满伤，后续段 40%。
       const first = a.t <= a.hits[0].t + 0.09;
-      const base = COMBO[p.comboIndex]?.damage ?? 8;
+      const step = p.attackStep ?? { damage: 8 };
+      const base = step.damage ?? 8;
+      // 每把武器的攻击距离不同：枪能站很远捅，匕首必须贴脸
+      const reach = step.reach ?? W().reach;
       return {
-        x: p.x + p.face * 10 - (p.face < 0 ? 26 : 0),
+        x: p.face > 0 ? p.x + 8 : p.x - 8 - reach,
         y: p.y - 34,
-        w: 26,
+        w: reach,
         h: 30,
         damage: Math.max(1, Math.round(base * (first ? 1 : 0.4))),
-        heavy: COMBO[p.comboIndex]?.heavy ?? false,
+        heavy: step.heavy ?? false,
+        label: step.label ?? "",
       };
     },
 

@@ -12,6 +12,7 @@ const BINDINGS = {
   jump: ["k", "space"],
   light: ["j"],
   heavy: ["u"],
+  swap: ["q", "e"],
   dash: ["l", "shift"],
   block: ["i"],
 };

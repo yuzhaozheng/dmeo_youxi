@@ -58,8 +58,10 @@ export function applyHit({ attack, hit, index, attacker, target, damage, time, f
   const hy = target.y - 30;
 
   if (floaters) {
-    if (sparkMod) floaters.push({ fx: createFx(sparkMod, { x: hx, y: hy, flip: dir < 0, seed: 3 }), t: 0 });
-    if (numberMod) floaters.push({ fx: createFx(numberMod, { x: hx, y: hy - 14, seed: 5, text: String(damage) }), t: 0 });
+    // floaters 可以是数组，也可以是 { push } —— 后者能带上"上限回收"的逻辑
+    const add = typeof floaters.push === "function" ? (f) => floaters.push(f) : () => {};
+    if (sparkMod) add({ fx: createFx(sparkMod, { x: hx, y: hy, flip: dir < 0, seed: 3 }), t: 0 });
+    if (numberMod) add({ fx: createFx(numberMod, { x: hx, y: hy - 14, seed: 5, text: String(damage) }), t: 0 });
   }
   return true;
 }

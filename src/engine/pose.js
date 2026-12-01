@@ -62,21 +62,32 @@ const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
 /**
  * 把姿态画进帧缓冲。
  * (wx, wy) 是脚下（地面）的世界坐标；flip 朝左；tint 覆盖所有像素颜色（受击白闪用）；
- * ramp 是换色表；alpha < 1 时按 Bayer 抖动掉一部分像素（死亡淡出用）。
+ * ramp 是换色表；alpha < 1 时按 Bayer 抖动掉一部分像素（死亡淡出用）；
+ * scale > 1 时每个像素画成 scale×scale 的方块（Boss 用，放大 = 压迫感）。
  */
-export function drawPose(frame, pose, wx, wy, flip, tint = 0, ramp = null, alpha = 1) {
+export function drawPose(frame, pose, wx, wy, flip, tint = 0, ramp = null, alpha = 1, scale = 1) {
   const W = frame.w, H = frame.h, C = frame.color;
   const r = posed(pose);
   // 换色表是提前算好缓存的，这里只做一次查表
   const cols = ramp ? colored(r, ramp) : r.color;
   const bx = Math.round(wx), by = Math.round(wy);
   const dither = alpha < 1;
+  const k = scale | 0;
   for (let i = 0; i < r.n; i++) {
-    const x = flip ? bx - r.xs[i] - 1 : bx + r.xs[i];
-    const y = by + r.ys[i];
-    if (x < 0 || y < 0 || x >= W || y >= H) continue;
-    if (dither && BAYER[((y & 3) << 2) | (x & 3)] / 16 >= alpha) continue;
-    C[y * W + x] = tint || cols[i];
+    const px = flip ? bx - r.xs[i] * k - k : bx + r.xs[i] * k;
+    const py = by + r.ys[i] * k;
+    const col = tint || cols[i];
+    for (let dy = 0; dy < k; dy++) {
+      const y = py + dy;
+      if (y < 0 || y >= H) continue;
+      const row = y * W;
+      for (let dx = 0; dx < k; dx++) {
+        const x = px + dx;
+        if (x < 0 || x >= W) continue;
+        if (dither && BAYER[((y & 3) << 2) | (x & 3)] / 16 >= alpha) continue;
+        C[row + x] = col;
+      }
+    }
   }
   return r;
 }

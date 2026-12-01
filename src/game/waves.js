@@ -1,56 +1,76 @@
-// 波次：纯数据驱动。"这一关什么时候、在哪、刷几个什么怪"，全在 levels.js 里写。
-// 调度器只负责读表、生成、回收。
+// 波次：清完一波才刷下一波，每波最多 2 个。
+//
+// 为什么这样改：之前是"时间到就刷"，一波能同时涌 4 个，同屏上限还会把后续波次卡住，
+// 结果就是打不完也刷不出（卡死）。改成"场上清空 → 等一小段 → 刷下一波"，
+// 节奏清楚，也彻底没有死锁。
 
 import { createEnemy } from "./enemy.js";
 
-/**
- * waves: [{ at: 秒, kinds: ["grunt", ...] , from: "left"|"right"|"both" }]
- * 生成位置在画面外一点，免得怪物凭空出现在玩家脸上。
- */
+export const MAX_ALIVE = 2; // 同屏最多 2 个，打完再上
+const GAP = 0.9; // 一波清空后，隔这么久刷下一波（留一点喘息）
+
 export function createWaveRunner(waves, mods, groundY, screenW) {
-  const spawned = new Set();
+  let index = 0; // 下一波的下标
+  let gapT = 0; // 清空后的等待计时
   let t = 0;
   let seed = 1;
+  let announced = false;
 
   return {
     get time() {
       return t;
     },
-    reset() {
-      spawned.clear();
-      t = 0;
-    },
-    /** 返回本帧新生成的敌人列表。 */
-    update(dt, aliveCount, maxAlive = 6) {
-      t += dt;
-      const out = [];
-      for (let i = 0; i < waves.length; i++) {
-        if (spawned.has(i)) continue;
-        const w = waves[i];
-        if (t < w.at) continue;
-        // 同屏上限：到顶就整个停住，等场上腾出位置（不能只 break 一层）
-        if (aliveCount + out.length + (w.kinds ?? ["grunt"]).length > maxAlive) break;
-        spawned.add(i);
-        const kinds = w.kinds ?? ["grunt"];
-        kinds.forEach((k, j) => {
-          const side = w.from === "left" ? -1 : w.from === "right" ? 1 : j % 2 ? 1 : -1;
-          // 从画面外一点进来，同侧多个稍微错开，免得叠在同一个像素上
-          const depth = Math.floor(j / 2) * 22;
-          const x = side < 0 ? -14 - depth : screenW + 14 + depth;
-          out.push(createEnemy(k, mods, x, groundY, seed++));
-        });
-      }
-      return out;
-    },
-    /** 还有没有没刷出来的波次（用来判断"这一关打完了没"）。 */
-    get done() {
-      return spawned.size >= waves.length;
+    /** 当前是第几波（从 1 开始，给 HUD 用）。 */
+    get current() {
+      return Math.min(index + 1, waves.length);
     },
     get total() {
       return waves.length;
     },
-    get spawnedCount() {
-      return spawned.size;
+    /** 还没刷完，或者还有波次没开始。 */
+    get done() {
+      return index >= waves.length;
+    },
+    reset() {
+      index = 0;
+      gapT = 0;
+      t = 0;
+      seed = 1;
+      announced = false;
+    },
+
+    /**
+     * 返回本帧新生成的敌人。
+     * 只有"场上一个活的都没有"时才会刷——这就是"打完再上"。
+     */
+    update(dt, aliveCount) {
+      t += dt;
+      if (index >= waves.length) return [];
+      if (aliveCount > 0) {
+        gapT = 0;
+        return [];
+      }
+      // 第一波立刻出，之后给一点间隔
+      if (index > 0) {
+        if (gapT <= 0 && announced) {
+          gapT = GAP;
+        }
+        if (gapT > 0) {
+          gapT -= dt;
+          if (gapT > 0) return [];
+        }
+      }
+
+      const w = waves[index];
+      index += 1;
+      announced = true;
+
+      const kinds = (w.kinds ?? ["grunt"]).slice(0, MAX_ALIVE);
+      return kinds.map((k, j) => {
+        const side = w.from === "left" ? -1 : w.from === "right" ? 1 : j % 2 ? 1 : -1;
+        const x = side < 0 ? -12 : screenW + 12;
+        return createEnemy(k, mods, x, groundY, seed++);
+      });
     },
   };
 }

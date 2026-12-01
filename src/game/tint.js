@@ -38,13 +38,34 @@ export function recolor(r, ramp) {
   return out;
 }
 
+/**
+ * 只给"身体"换色，武器保持原色。
+ *
+ * posed() 出来的每个像素都带 src：>= 0 是身体上的格子，< 0 是武器/附加物。
+ * 武器是钢的，跟着身体一起变红/变绿会很怪，所以单独跳过。
+ */
+export function recolorBody(r, ramp) {
+  const out = new Uint32Array(r.n);
+  const src = r.src;
+  for (let i = 0; i < r.n; i++) {
+    const c = r.color[i];
+    if (!c) continue;
+    if (src && src[i] < 0) {
+      out[i] = c; // 武器：原色
+      continue;
+    }
+    out[i] = ramp[(lum(c) * 255) | 0];
+  }
+  return out;
+}
+
 /** 预先算好一个姿态 + 色带的颜色表，带缓存（同一个 pose 只算一次）。 */
 const cache = new WeakMap();
 export function colored(r, ramp) {
   let m = cache.get(r);
   if (!m) cache.set(r, (m = new Map()));
   let cols = m.get(ramp);
-  if (!cols) m.set(ramp, (cols = recolor(r, ramp)));
+  if (!cols) m.set(ramp, (cols = recolorBody(r, ramp)));
   return cols;
 }
 

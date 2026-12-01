@@ -129,8 +129,16 @@ export function createEnemy(kind, mods, x, groundY, seed = 1) {
       const dir = Math.sign(dx) || 1;
       e.face = dir;
 
+      // ---- 打进死角的保险：僵持太久就主动逼近
+      // 远程兵会站在 63px 处放箭，而剑只能捅到 26px。玩家原地连砍就永远够不到它，
+      // 它也不肯靠近 —— 最后一波清不掉，整关卡死。所以给它一个"憋不住了"的计时：
+      // 超过 6 秒没造成伤害就强行走到近身，保证任何组合都能被打破。
+      e.staleT = (e.staleT ?? 0) + dt;
+      const desperate = e.staleT > 6;
+      if (desperate) e.staleT = 6; // 一直保持逼近，直到打出伤害
+
       // ---- 进入攻击距离就砍
-      if (dist <= K.range && e.coolT <= 0) {
+      if (dist <= K.range && e.coolT <= 0 && !desperate) {
         startAttack();
         return;
       }
@@ -138,13 +146,14 @@ export function createEnemy(kind, mods, x, groundY, seed = 1) {
       // ---- 追击：太远就走过去，进了射程就停住等冷却
       // 注意别写 "太近就后退"，多个怪会互相推着原地抖，看起来像抽搐。
       let move = 0;
-      if (dist > K.range * 0.85) move = dir;
+      if (desperate) move = dist > 16 ? dir : 0;
+      else if (dist > K.range * 0.85) move = dir;
 
       // ---- 别站在玩家身上：留出一点距离，不然一堆怪叠成一个色块
       const MIN_GAP = 16;
       if (dist < MIN_GAP) move = -dir;
 
-      e.vx = move * K.speed;
+      e.vx = move * K.speed * (desperate ? 1.35 : 1);
       e.x += e.vx * dt;
 
       if (Math.abs(e.vx) > 4) setState("run");
@@ -173,6 +182,7 @@ export function createEnemy(kind, mods, x, groundY, seed = 1) {
       e.flashT = 0.07;
       e.hurtT = 0.18;
       e.attack = null;
+      e.staleT = 0; // 被打到就重新计时
       const dir = Math.sign(e.x - fromX) || 1;
       e.vx = dir * (55 + push * 18);
       if (e.hp <= 0) {
