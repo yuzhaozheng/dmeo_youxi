@@ -3,7 +3,7 @@
 // 关键点：一次攻击里的每个 hit 只能结算一次。pixelfx 的 act 里 double-slash 有两段、
 // claw-swipe 有三段，所以用 "attack 实例 + hit 下标" 做去重键，不能只按 attack 去重。
 
-import { createFx } from "../../vendor/pixelfx/src/core/index.js";
+import { createFx } from "../engine/safe-fx.js";
 import * as R from "../fx/registry.js";
 
 /** 判定窗口：hits[i].t 之后这么久内有效。 */
@@ -51,13 +51,20 @@ export function applyHit({ attack, hit, index, attacker, target, damage, time, f
   if (time) time.hitstop(hit.stop ?? 0.12, hit.shake ?? 0.16, hit.amp ?? 2);
 
   const dir = attacker.p?.face ?? 1;
+  // 取目标的世界坐标。
+  // 坑：敌人是包装对象（位置在 .e.x / .e.y），只有假人和 Boss 直接把 x/y 放在自己身上。
+  // 早期这里写成 target.x，打杂兵时就是 undefined，算出 NaN 的坐标传进特效工厂——
+  // 结果特效内部的循环永不退出，整个页面卡死（不是"慢"，是真·死循环）。
+  const tx = target.e?.x ?? target.x;
+  const ty = target.e?.y ?? target.y;
+  const px = attacker.p ? attacker.p.x : tx;
   // 火花画在双方之间，而不是攻击者身前固定 16px——
   // 不然敌人离得近时，火花会盖在攻击者自己身上，看不出打中了谁。
-  const px = attacker.p ? attacker.p.x : target.x;
-  const hx = Math.round((px + target.x) / 2) + dir * 4;
-  const hy = target.y - 30;
+  const ok = Number.isFinite(tx) && Number.isFinite(ty);
+  const hx = ok ? Math.round((px + tx) / 2) + dir * 4 : px + dir * 16;
+  const hy = (ok ? ty : attacker.p?.y ?? 0) - 30;
 
-  if (floaters) {
+  if (floaters && ok) {
     // floaters 可以是数组，也可以是 { push } —— 后者能带上"上限回收"的逻辑
     const add = typeof floaters.push === "function" ? (f) => floaters.push(f) : () => {};
     if (sparkMod) add({ fx: createFx(sparkMod, { x: hx, y: hy, flip: dir < 0, seed: 3 }), t: 0 });
@@ -79,5 +86,6 @@ export function drawFloaters(floaters, frame) {
 }
 
 export { R };
+
 
 

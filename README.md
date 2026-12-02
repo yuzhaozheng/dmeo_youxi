@@ -71,9 +71,11 @@ tools/sheet.mjs       烘焙动作联系表
 tools/poses.mjs       姿态试验台（调走路/跳/待机）
 tools/shot.mjs        无浏览器出图（跑到指定状态写一帧 PNG）
 tools/bench.mjs       逻辑压测（查有没有越跑越慢）
+tools/bench-draw.mjs  连画一起压测（卡死往往发生在 draw 里）
 tools/fake-ai.mjs     假玩家 AI（三种水平，给难度脚本共用）
 tools/difficulty.mjs  难度采样：三种打法各跑一遍
 tools/assert-maxalive.mjs  断言同屏活敌 ≤ 2
+tools/assert-safe-fx.mjs   断言非法坐标不会让特效死循环
 tools/probe-flow.mjs       模拟整局通关，验证流程
 docs/                 方案 + M2/M3 完成记录
 ```
@@ -81,6 +83,8 @@ docs/                 方案 + M2/M3 完成记录
 ## 校验
 
 ```bash
+node tools/assert-safe-fx.mjs     # 非法坐标不许让特效死循环（曾经因此真卡死过）
+node tools/bench-draw.mjs 2000    # 连画一起压测，出现 NaN 坐标直接失败
 node tools/bench.mjs 20000        # 逻辑每步耗时，看有没有退化
 node tools/assert-maxalive.mjs    # 同屏活敌上限
 node tools/probe-flow.mjs         # 能否从第一关打到 ALL CLEAR

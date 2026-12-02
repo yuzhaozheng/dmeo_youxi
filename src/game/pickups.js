@@ -1,9 +1,9 @@
-// 拾取物：敌人死后掉的心/金币，走过去捡。
+﻿// 拾取物：敌人死后掉的心/金币，走过去捡。
 //
 // 用 pixelfx 的 pickups 效果当"贴图"层：循环特效一直播，就是会闪的道具。
 // 掉落用确定性随机（按关卡 + 波次），同一局里不会忽多忽少。
 
-import { createFx } from "../../vendor/pixelfx/src/core/index.js";
+import { createFx } from "../engine/safe-fx.js";
 import * as R from "../fx/registry.js";
 
 const KINDS = {
@@ -141,5 +141,6 @@ function pickType(seed) {
 }
 
 export { KINDS as PICKUP_KINDS };
+
 
 
